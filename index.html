@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Входящие заявки</title>
+  <style>
+    body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+    textarea { box-sizing: border-box; display: block; width: 100%; margin: .5rem 0; padding: .5rem; font: inherit; }
+    button { padding: .4rem .8rem; font: inherit; }
+    pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Входящие заявки</h1>
+  <form>
+    <label for="message">Текст заявки</label>
+    <textarea id="message" rows="4"></textarea>
+    <button type="submit">Разобрать заявку</button>
+  </form>
+  <p id="status" aria-live="polite"></p>
+  <div id="result" hidden>
+    <p><strong>Тема:</strong> <span id="topic"></span></p>
+    <pre id="draft"></pre>
+  </div>
+  <script type="module">
+    const form = document.querySelector("form");
+    const status = document.querySelector("#status");
+    const result = document.querySelector("#result");
+    const topic = document.querySelector("#topic");
+    const draft = document.querySelector("#draft");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      let reply;
+      let data;
+      try {
+        reply = await fetch("/api/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: document.querySelector("#message").value }),
+        });
+        data = await reply.json();
+      } catch {
+        data = { status: "manual_review" };
+      }
+
+      if (reply?.status === 400 || data.status === "invalid_input") {
+        status.textContent = "Введите текст заявки.";
+        topic.textContent = "";
+        draft.textContent = "";
+        result.hidden = true;
+        return;
+      }
+
+      if (data.status === "ready") {
+        status.textContent = "Заявка разобрана. Проверьте черновик перед отправкой.";
+        topic.textContent = data.topic;
+        draft.textContent = data.draft;
+        result.hidden = false;
+        return;
+      }
+
+      status.textContent = "Не удалось разобрать заявку автоматически. Передайте её на ручной разбор.";
+      topic.textContent = "";
+      draft.textContent = "";
+      result.hidden = true;
+    });
+  </script>
+</body>
+</html>
